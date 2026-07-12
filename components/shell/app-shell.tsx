@@ -13,26 +13,27 @@ import {
   BarChart3,
   Menu,
   X,
+  LogOut,
 } from 'lucide-react'
 import { useState } from 'react'
-import { RoleProvider, useRole } from './role-context'
+import { useAuth } from '@/lib/supabase/auth-context'
 import { Intro } from './intro'
-import { ROLES, type Role } from '@/lib/data'
+import type { RoleType } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const NAV = [
-  { num: '01', label: 'Dashboard', href: '/', icon: LayoutGrid, roles: ROLES },
-  { num: '02', label: 'Vehicles', href: '/vehicles', icon: Truck, roles: ['Fleet Manager', 'Driver', 'Safety Officer'] as Role[] },
-  { num: '03', label: 'Drivers', href: '/drivers', icon: Users, roles: ['Fleet Manager', 'Safety Officer'] as Role[] },
-  { num: '04', label: 'Trips', href: '/trips', icon: Route, roles: ['Fleet Manager', 'Driver', 'Safety Officer'] as Role[] },
-  { num: '05', label: 'Maintenance', href: '/maintenance', icon: Wrench, roles: ['Fleet Manager'] as Role[] },
-  { num: '06', label: 'Expenses', href: '/expenses', icon: Receipt, roles: ['Fleet Manager', 'Financial Analyst'] as Role[] },
-  { num: '07', label: 'Reports', href: '/reports', icon: BarChart3, roles: ['Fleet Manager', 'Financial Analyst'] as Role[] },
+  { num: '01', label: 'Dashboard', href: '/', icon: LayoutGrid, roles: ['fleet_manager', 'driver', 'safety_officer', 'financial_analyst'] as RoleType[] },
+  { num: '02', label: 'Vehicles', href: '/vehicles', icon: Truck, roles: ['fleet_manager', 'driver', 'safety_officer'] as RoleType[] },
+  { num: '03', label: 'Drivers', href: '/drivers', icon: Users, roles: ['fleet_manager', 'safety_officer'] as RoleType[] },
+  { num: '04', label: 'Trips', href: '/trips', icon: Route, roles: ['fleet_manager', 'driver', 'safety_officer'] as RoleType[] },
+  { num: '05', label: 'Maintenance', href: '/maintenance', icon: Wrench, roles: ['fleet_manager'] as RoleType[] },
+  { num: '06', label: 'Expenses', href: '/expenses', icon: Receipt, roles: ['fleet_manager', 'financial_analyst'] as RoleType[] },
+  { num: '07', label: 'Reports', href: '/reports', icon: BarChart3, roles: ['fleet_manager', 'financial_analyst'] as RoleType[] },
 ]
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const pathname = usePathname()
-  const { role } = useRole()
+  const { role } = useAuth()
 
   return (
     <>
@@ -117,46 +118,53 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 function Topbar({ onMenu }: { onMenu: () => void }) {
-  const { role, setRole } = useRole()
+  const { profile, roleLabel, signOut } = useAuth()
   return (
     <header className="sticky top-0 z-30 flex items-center gap-4 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md md:px-8">
       <button onClick={onMenu} className="text-muted-foreground lg:hidden" aria-label="Open menu">
         <Menu className="size-5" />
       </button>
-      <p className="hidden font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase sm:block">
-        Signed in as <span className="text-foreground">{role}</span>
+      <p className="font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase sm:block">
+        Signed in as <span className="text-foreground">{profile?.name || 'User'}</span> ({roleLabel})
       </p>
-      <div className="ml-auto flex items-center gap-3">
-        <label htmlFor="role-select" className="font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase">
-          View as
-        </label>
-        <select
-          id="role-select"
-          value={role}
-          onChange={(e) => setRole(e.target.value as Role)}
-          className="border border-input bg-secondary px-3 py-1.5 font-mono text-xs tracking-wider text-foreground uppercase focus:outline-2 focus:outline-ring"
-        >
-          {ROLES.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
-      </div>
+      
+      <button
+        onClick={signOut}
+        className="ml-auto flex items-center gap-2 border border-border/60 hover:border-primary/80 hover:text-primary px-3 py-1.5 font-mono text-[9px] tracking-widest text-muted-foreground uppercase transition-colors"
+      >
+        <LogOut className="size-3" /> Sign Out
+      </button>
     </header>
   )
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { loading, profile } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-background text-foreground font-mono text-xs tracking-widest">
+        <span className="animate-pulse-dot inline-block h-3 w-2 bg-primary mb-2" />
+        LOADING CONSOLE...
+      </div>
+    )
+  }
+
+  // If no profile and not loading, the middleware will redirect to /login.
+  // In case of any hydration gap:
+  if (!profile) {
+    return <main className="flex-1">{children}</main>
+  }
+
   return (
-    <RoleProvider>
+    <>
       <Intro />
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex min-h-svh flex-col lg:pl-60">
         <Topbar onMenu={() => setMenuOpen(true)} />
         <main className="flex-1">{children}</main>
       </div>
-    </RoleProvider>
+    </>
   )
 }

@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Archivo_Black, Space_Grotesk, JetBrains_Mono } from 'next/font/google'
+import { AuthProvider } from '@/lib/supabase/auth-context'
 import { AppShell } from '@/components/shell/app-shell'
 import './globals.css'
 
@@ -41,9 +42,12 @@ export default function RootLayout({
     <html
       lang="en"
       className={`bg-background ${archivoBlack.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
     >
-      <body className="antialiased font-sans grain">
-        <AppShell>{children}</AppShell>
+      <body className="antialiased font-sans grain" suppressHydrationWarning>
+        <AuthProvider>
+          <AppShell>{children}</AppShell>
+        </AuthProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

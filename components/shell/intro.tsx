@@ -11,14 +11,18 @@ const BOOT_LINES = [
 ]
 
 export function Intro() {
-  const [show, setShow] = useState(false)
+  const [show, setShow] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return !sessionStorage.getItem('redline-intro')
+    }
+    return false
+  })
   const [phase, setPhase] = useState<'boot' | 'wordmark' | 'exit'>('boot')
   const [lineCount, setLineCount] = useState(0)
 
   useEffect(() => {
-    if (sessionStorage.getItem('redline-intro')) return
+    if (!show) return
     sessionStorage.setItem('redline-intro', '1')
-    setShow(true)
 
     const lineTimers = BOOT_LINES.map((_, i) =>
       setTimeout(() => setLineCount(i + 1), 250 + i * 320),
@@ -32,7 +36,7 @@ export function Intro() {
       clearTimeout(t2)
       clearTimeout(t3)
     }
-  }, [])
+  }, [show])
 
   return (
     <AnimatePresence>
