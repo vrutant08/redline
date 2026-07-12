@@ -29,13 +29,14 @@ function ScoreBar({ score }: { score: number }) {
 }
 
 export default function DriversPage() {
-  const { role } = useAuth()
+  const { role, profile } = useAuth()
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [sortBy, setSortBy] = useState<'name' | 'safetyScore' | 'tripsCompleted'>('safetyScore')
   const [loading, setLoading] = useState(true)
 
   // Form states
   const [showAddForm, setShowAddForm] = useState(false)
+  const [showSelfRegForm, setShowSelfRegForm] = useState(false)
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null)
   
   const [name, setName] = useState('')
@@ -117,6 +118,30 @@ export default function DriversPage() {
     }
   }
 
+  async function handleSelfRegister(e: React.FormEvent) {
+    e.preventDefault()
+    setActionError('')
+    setSubmitting(true)
+    try {
+      await createDriver({
+        name: profile?.name || name || 'Driver',
+        license_number: licNum,
+        license_category: licCategory,
+        license_expiry_date: licExpiry,
+        contact_number: contact,
+        safety_score: 100,
+        user_id: profile?.id,
+      })
+      setShowSelfRegForm(false)
+      resetForm()
+      await loadDrivers()
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to register roster profile')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault()
     if (!editingDriver) return
@@ -193,11 +218,27 @@ export default function DriversPage() {
             onClick={() => {
               resetForm()
               setEditingDriver(null)
+              setShowSelfRegForm(false)
               setShowAddForm(!showAddForm)
             }}
             className="flex items-center gap-2 border border-primary bg-primary/10 hover:bg-primary/20 px-3 py-2 font-mono text-[10px] tracking-widest text-primary uppercase transition-colors"
           >
             <Plus className="size-3.5" /> ADD DRIVER
+          </button>
+        )}
+
+        {role === 'driver' && !drivers.some((d) => d.user_id === profile?.id) && (
+          <button
+            onClick={() => {
+              resetForm()
+              setEditingDriver(null)
+              setShowAddForm(false)
+              setName(profile?.name || '')
+              setShowSelfRegForm(!showSelfRegForm)
+            }}
+            className="flex items-center gap-2 border border-primary bg-primary/10 hover:bg-primary/20 px-3 py-2 font-mono text-[10px] tracking-widest text-primary uppercase transition-colors animate-pulse"
+          >
+            <Plus className="size-3.5" /> REGISTER YOURSELF AS DRIVER
           </button>
         )}
 
@@ -210,10 +251,25 @@ export default function DriversPage() {
       </div>
 
       {/* Form Section */}
-      {(showAddForm || editingDriver) && (
+      {(showAddForm || editingDriver || showSelfRegForm) && (
         <Reveal className="border-b border-border bg-card/50 p-6 md:px-8">
-          <SectionLabel>{editingDriver ? `Edit driver: ${name}` : 'Register New Driver'}</SectionLabel>
-          <form onSubmit={editingDriver ? handleUpdate : handleAdd} className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
+          <SectionLabel>
+            {editingDriver
+              ? `Edit driver: ${name}`
+              : showSelfRegForm
+                ? 'Register Yourself as Driver'
+                : 'Register New Driver'}
+          </SectionLabel>
+          <form
+            onSubmit={
+              editingDriver
+                ? handleUpdate
+                : showSelfRegForm
+                  ? handleSelfRegister
+                  : handleAdd
+            }
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4"
+          >
             <div>
               <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Full Name</label>
               <input
@@ -221,7 +277,8 @@ export default function DriversPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Marcus Vale"
-                className="w-full border border-input bg-secondary px-3 py-2 font-mono text-xs focus:outline-ring"
+                disabled={showSelfRegForm}
+                className="w-full border border-input bg-secondary px-3 py-2 font-mono text-xs focus:outline-ring disabled:opacity-70 disabled:cursor-not-allowed"
               />
             </div>
             <div>
@@ -265,18 +322,20 @@ export default function DriversPage() {
                 className="w-full border border-input bg-secondary px-3 py-2 font-mono text-xs focus:outline-ring"
               />
             </div>
-            <div>
-              <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Safety Score</label>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={safetyScore}
-                onChange={(e) => setSafetyScore(e.target.value)}
-                placeholder="100"
-                className="w-full border border-input bg-secondary px-3 py-2 font-mono text-xs focus:outline-ring"
-              />
-            </div>
+            {!showSelfRegForm && (
+              <div>
+                <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Safety Score</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={safetyScore}
+                  onChange={(e) => setSafetyScore(e.target.value)}
+                  placeholder="100"
+                  className="w-full border border-input bg-secondary px-3 py-2 font-mono text-xs focus:outline-ring"
+                />
+              </div>
+            )}
             {editingDriver && (
               <div>
                 <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Status</label>
@@ -300,7 +359,9 @@ export default function DriversPage() {
                   type="button"
                   onClick={() => {
                     setShowAddForm(false)
+                    setShowSelfRegForm(false)
                     setEditingDriver(null)
+                    resetForm()
                   }}
                   className="border border-border px-4 py-2 font-mono text-xs uppercase"
                 >
@@ -311,7 +372,13 @@ export default function DriversPage() {
                   disabled={submitting}
                   className="border border-primary bg-primary px-4 py-2 font-mono text-xs text-primary-foreground uppercase disabled:opacity-50"
                 >
-                  {submitting ? 'Submitting...' : editingDriver ? 'Save Changes' : 'Register'}
+                  {submitting
+                    ? 'Submitting...'
+                    : editingDriver
+                      ? 'Save Changes'
+                      : showSelfRegForm
+                        ? 'Initialize Profile'
+                        : 'Register'}
                 </button>
               </div>
             </div>

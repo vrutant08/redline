@@ -50,6 +50,7 @@ export async function createDriver(data: {
   license_expiry_date: string
   contact_number?: string
   safety_score?: number
+  user_id?: string
 }) {
   const { error } = await sb().from('drivers').insert(data)
   if (error) throw error

@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 const NAV = [
   { num: '01', label: 'Dashboard', href: '/console', icon: LayoutGrid, roles: ['fleet_manager', 'driver', 'safety_officer', 'financial_analyst'] as RoleType[] },
   { num: '02', label: 'Vehicles', href: '/vehicles', icon: Truck, roles: ['fleet_manager', 'driver', 'safety_officer'] as RoleType[] },
-  { num: '03', label: 'Drivers', href: '/drivers', icon: Users, roles: ['fleet_manager', 'safety_officer'] as RoleType[] },
+  { num: '03', label: 'Drivers', href: '/drivers', icon: Users, roles: ['fleet_manager', 'safety_officer', 'driver'] as RoleType[] },
   { num: '04', label: 'Trips', href: '/trips', icon: Route, roles: ['fleet_manager', 'driver', 'safety_officer'] as RoleType[] },
   { num: '05', label: 'Maintenance', href: '/maintenance', icon: Wrench, roles: ['fleet_manager'] as RoleType[] },
   { num: '06', label: 'Expenses', href: '/expenses', icon: Receipt, roles: ['fleet_manager', 'financial_analyst'] as RoleType[] },

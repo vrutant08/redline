@@ -42,6 +42,16 @@ export async function fetchDrivers() {
   return (data ?? []) as Driver[]
 }
 
+export async function fetchDriverByUserId(userId: string) {
+  const { data, error } = await sb()
+    .from('drivers')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw error
+  return data as Driver | null
+}
+
 // ─── Trips ──────────────────────────────────────────────────
 
 export async function fetchTrips() {
