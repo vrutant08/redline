@@ -32,17 +32,23 @@ export async function updateSession(request: NextRequest) {
 
   // If user is not signed in and trying to access a protected route, redirect to /login
   const isLoginPage = request.nextUrl.pathname === '/login'
+  const isLandingPage = request.nextUrl.pathname === '/'
+  const isPublicPage = isLoginPage || isLandingPage
 
-  if (!user && !isLoginPage) {
+  console.log(`[Middleware] Path: ${request.nextUrl.pathname} | User logged in: ${!!user} | isPublicPage: ${isPublicPage}`)
+
+  if (!user && !isPublicPage) {
+    console.log(`[Middleware] Redirecting unauthenticated user from ${request.nextUrl.pathname} to /login`)
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
   }
 
-  // If user IS signed in and on login page, redirect to dashboard
-  if (user && isLoginPage) {
+  // If user IS signed in and on a public page, redirect to the private console
+  if (user && isPublicPage) {
+    console.log(`[Middleware] Redirecting authenticated user from ${request.nextUrl.pathname} to /console`)
     const url = request.nextUrl.clone()
-    url.pathname = '/'
+    url.pathname = '/console'
     return NextResponse.redirect(url)
   }
 

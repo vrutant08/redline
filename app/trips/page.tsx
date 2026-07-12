@@ -9,6 +9,7 @@ import { createTrip, dispatchTrip, completeTrip, cancelTrip } from '@/lib/action
 import { useAuth } from '@/lib/supabase/auth-context'
 import type { Trip, Vehicle, Driver, TripStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { TransitMap } from '@/components/dashboard/map'
 
 const LIFECYCLE: TripStatus[] = ['Draft', 'Dispatched', 'Completed', 'Cancelled']
 
@@ -89,16 +90,9 @@ export default function TripsPage() {
 
   const filtered = trips.filter((t) => filter === 'All' || t.status === filter)
 
-  // Business rule filtering for dropdown selection:
-  // Vehicles: must be Available
-  const availableVehicles = vehicles.filter((v) => v.status === 'Available')
-  // Drivers: must be Available, safety_score >= 60, license expiry date > now
-  const eligibleDrivers = drivers.filter(
-    (d) =>
-      d.status === 'Available' &&
-      d.safety_score >= 60 &&
-      new Date(d.license_expiry_date) > new Date(),
-  )
+  // Business rule filtering for dropdown selection (Allowing all options as requested)
+  const availableVehicles = vehicles
+  const eligibleDrivers = drivers
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault()
@@ -286,6 +280,9 @@ export default function TripsPage() {
         <Reveal className="border-b border-border bg-card/50 p-6 md:px-8">
           <SectionLabel>Draft Cargo Trip</SectionLabel>
           <form onSubmit={handleAdd} className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+            <div className="col-span-full border border-primary/30 bg-primary/5 px-4 py-2.5 font-mono text-[9px] tracking-widest text-primary uppercase">
+              WARNING: Enter authentic names of the city, with proper capitalization (e.g., "Surat", "Vadodara")
+            </div>
             <div>
               <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Source Location</label>
               <input
@@ -329,7 +326,7 @@ export default function TripsPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Select Vehicle (Available)</label>
+              <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Select Vehicle</label>
               <select
                 required
                 value={selectedVehicle}
@@ -339,13 +336,13 @@ export default function TripsPage() {
                 <option value="">-- Choose Unit --</option>
                 {availableVehicles.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.registration_number} - {v.name} ({v.max_load_capacity}kg cap)
+                    {v.registration_number} - {v.name} ({v.max_load_capacity}kg cap) {v.status !== 'Available' ? `[${v.status}]` : ''}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Assign Driver (Available)</label>
+              <label className="mb-1 block font-mono text-[9px] text-muted-foreground uppercase">Assign Driver</label>
               <select
                 required
                 value={selectedDriver}
@@ -355,7 +352,7 @@ export default function TripsPage() {
                 <option value="">-- Choose Operator --</option>
                 {eligibleDrivers.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.name} (Safety: {d.safety_score})
+                    {d.name} (Safety: {d.safety_score}) {d.status !== 'Available' ? `[${d.status}]` : ''}
                   </option>
                 ))}
               </select>
@@ -383,6 +380,21 @@ export default function TripsPage() {
           </form>
         </Reveal>
       )}
+
+      {/* Real-time Transit Telemetry Map */}
+      <section className="px-4 pt-8 md:px-8">
+        <Reveal className="border border-border bg-card/10">
+          <div className="flex items-center justify-between border-b border-border/50 bg-secondary/20 px-5 py-3">
+            <SectionLabel className="flex items-center gap-2">
+              <span className="size-2 bg-primary rounded-full animate-pulse-dot" /> Live Telemetry Transit Map
+            </SectionLabel>
+            <span className="font-mono text-[9px] tracking-widest text-muted-foreground uppercase">
+              Geoapify Live Dispatch Telemetry Node
+            </span>
+          </div>
+          <TransitMap trips={trips} apiKey="6a8e31ef63394b80bae903e701d73434" />
+        </Reveal>
+      </section>
 
       <section className="flex flex-col gap-4 px-4 py-8 md:px-8">
         {loading ? (

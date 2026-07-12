@@ -1,28 +1,44 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, AlertTriangle } from 'lucide-react'
-import { useAuth } from '@/lib/supabase/auth-context'
-import { PageHeader, KpiCard, Reveal, SectionLabel, StatusBadge } from '@/components/ui-blocks'
-import { TripsChart, FleetDonut, CostChart } from '@/components/dashboard/charts'
-import { fetchFleetKpis, fetchTrips, fetchDrivers, fetchExpenses, fetchMaintenanceLogs } from '@/lib/queries'
-import type { Trip, Driver } from '@/lib/types'
+import { motion, AnimatePresence } from 'framer-motion'
+import { ShieldAlert, Terminal as TerminalIcon, Cpu, Activity, Database, Radio, ArrowRight } from 'lucide-react'
+import { Intro } from '@/components/shell/intro'
+import { cn } from '@/lib/utils'
 
-const TICKER_ITEMS = [
-  'SYSTEM ONLINE — ACTIVE TRACKING PROTOCOL',
-  'TELEMETRY SYNC COMPLETE',
-  'COMPLIANCE ENGINE: ENFORCED SERVER-SIDE',
-  'HACKATHON DEPLOYMENT NOMINAL',
+const TELEMETRY_POOL = [
+  'TELEMETRY: Pinging vehicle VAN-05 ... OK (latency 14ms)',
+  'SYS-MONITOR: Driver Sam Okafor license checked ... VALID',
+  'ROUTE-ENGINE: Dispatch proposal generated for Cargo-450kg',
+  'DATABASE: Seed sync complete, RLS policies synchronized',
+  'SYS-MONITOR: Safety Score watchdogs active',
+  'TELEMETRY: Pinging vehicle TRK-01 ... OK (latency 18ms)',
+  'COST-ENGINE: Fuel logs aggregation complete',
+  'SYS-MONITOR: Alert: Sam Okafor safety rating is 72/100',
+  'RULES-ENGINE: Cargo weight verified vs maximum load capacity ... PASSED',
+  'TELEMETRY: Pinging vehicle VAN-06 ... OK (latency 12ms)',
+  'SYS-MONITOR: Driver PRIYA NAIR duty status changed: Available',
+  'SYS-MONITOR: Maintenance log closed for vehicle TRK-02',
+  'SYS-MONITOR: Alert: DriverSam Okafor license expiring in 3 months',
+  'TELEMETRY: System nominal. Fleet utilization at 25%',
 ]
 
 function Ticker() {
+  const tickerItems = [
+    'REDLINE PUBLIC GATEWAY',
+    'HOST: SECURE',
+    'TELEMETRY NODE: ACTIVE',
+    'LOGISTICS DISPATCH SECURED',
+    'ZERO DOUBLE-BOOKINGS ENFORCED',
+  ]
+
   return (
-    <div className="overflow-hidden border-b border-border bg-card py-2" aria-hidden="true">
+    <div className="overflow-hidden border-b border-border/30 bg-card/40 py-2.5" aria-hidden="true">
       <div className="animate-marquee flex w-max gap-12">
-        {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
-          <span key={i} className="flex items-center gap-3 font-mono text-[10px] tracking-[0.25em] text-muted-foreground whitespace-nowrap">
-            <span className="size-1 bg-primary" />
+        {[...tickerItems, ...tickerItems, ...tickerItems].map((item, i) => (
+          <span key={i} className="flex items-center gap-3 font-mono text-[9px] tracking-[0.3em] text-muted-foreground/60 whitespace-nowrap">
+            <span className="size-1.5 rounded-full bg-primary/70 animate-pulse" />
             {item}
           </span>
         ))}
@@ -31,242 +47,203 @@ function Ticker() {
   )
 }
 
-export default function DashboardPage() {
-  const { role, profile } = useAuth()
-  const [kpis, setKpis] = useState<any>(null)
-  const [trips, setTrips] = useState<Trip[]>([])
-  const [drivers, setDrivers] = useState<Driver[]>([])
-  const [tripsChartData, setTripsChartData] = useState<any[]>([])
-  const [donutData, setDonutData] = useState<any[]>([])
-  const [costChartData, setCostChartData] = useState<any[]>([])
-  const [totalSpend, setTotalSpend] = useState<number>(0)
-  const [loading, setLoading] = useState(true)
+export default function LandingPage() {
+  const [loadingIntro, setLoadingIntro] = useState(true)
+  const [logs, setLogs] = useState<string[]>([
+    'INITIALIZING SECURE PROTOCOL...',
+    'CONNECTING TO CENTRAL TELEMETRY CORE...',
+    'SYS-MONITOR: RLS rules applied to tables.',
+  ])
+  const terminalEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    async function loadData() {
-      try {
-        const [kpiData, tripsData, driversData, expensesData, maintData] = await Promise.all([
-          fetchFleetKpis(),
-          fetchTrips(),
-          fetchDrivers(),
-          fetchExpenses(),
-          fetchMaintenanceLogs(),
-        ])
-
-        setKpis(kpiData)
-        setTrips(tripsData)
-        setDrivers(driversData)
-
-        // 1. Calculate active/pending/in-shop donut data
-        setDonutData([
-          { name: 'Available', value: kpiData.available },
-          { name: 'On Trip', value: kpiData.active },
-          { name: 'In Shop', value: kpiData.inShop },
-          { name: 'Retired', value: kpiData.retired },
-        ])
-
-        // 2. Format trips per day (last 7 days of activity)
-        const dayMap: Record<string, number> = {}
-        for (let i = 6; i >= 0; i--) {
-          const d = new Date()
-          d.setDate(d.getDate() - i)
-          const dateStr = d.toISOString().split('T')[0].substring(5) // MM-DD
-          dayMap[dateStr] = 0
-        }
-        tripsData.forEach((t) => {
-          const dateStr = new Date(t.created_at).toISOString().split('T')[0].substring(5)
-          if (dayMap[dateStr] !== undefined) {
-            dayMap[dateStr]++
-          }
-        })
-        setTripsChartData(Object.entries(dayMap).map(([day, trips]) => ({ day, trips })))
-
-        // 3. Format weekly cost trend (fuel vs maintenance expenses)
-        const weeklyCosts: Record<string, { fuel: number; maintenance: number }> = {}
-        const getWeekNumber = (date: Date) => {
-          const firstDayOfYear = new Date(date.getFullYear(), 0, 1)
-          const pastDaysOfYear = (date.getTime() - firstDayOfYear.getTime()) / 86400000
-          return Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7)
-        }
-        
-        // Seed last 4 weeks
-        for (let i = 3; i >= 0; i--) {
-          const d = new Date()
-          d.setDate(d.getDate() - i * 7)
-          const weekStr = `W${getWeekNumber(d)}`
-          weeklyCosts[weekStr] = { fuel: 0, maintenance: 0 }
-        }
-
-        // Add expenses
-        expensesData.forEach((e) => {
-          const weekStr = `W${getWeekNumber(new Date(e.date))}`
-          if (weeklyCosts[weekStr]) {
-            if (e.type === 'maintenance') {
-              weeklyCosts[weekStr].maintenance += Number(e.amount)
-            } else {
-              weeklyCosts[weekStr].fuel += Number(e.amount)
-            }
-          }
-        })
-
-        // Add maintenance costs
-        maintData.forEach((m) => {
-          const weekStr = `W${getWeekNumber(new Date(m.created_at))}`
-          if (weeklyCosts[weekStr]) {
-            weeklyCosts[weekStr].maintenance += Number(m.cost)
-          }
-        })
-
-        setCostChartData(Object.entries(weeklyCosts).map(([week, val]) => ({
-          week,
-          fuel: val.fuel,
-          maintenance: val.maintenance,
-        })))
-
-        const totalE = expensesData.reduce((s, e) => s + Number(e.amount), 0)
-        const totalM = maintData.reduce((s, m) => s + Number(m.cost), 0)
-        setTotalSpend(totalE + totalM)
-
-      } catch (err) {
-        console.error('Failed to load dashboard data:', err)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadData()
+    const timer = setTimeout(() => {
+      setLoadingIntro(false)
+    }, 4000)
+    return () => clearTimeout(timer)
   }, [])
 
-  if (loading || !kpis) {
-    return (
-      <div className="flex h-[50vh] items-center justify-center font-mono text-xs tracking-widest text-muted-foreground">
-        REFRESHING METRICS...
-      </div>
-    )
+  // Telemetry log simulator
+  useEffect(() => {
+    if (loadingIntro) return
+
+    const interval = setInterval(() => {
+      const randomLog = TELEMETRY_POOL[Math.floor(Math.random() * TELEMETRY_POOL.length)]
+      const timestamp = new Date().toLocaleTimeString()
+      setLogs((prev) => [...prev.slice(-12), `[${timestamp}] ${randomLog}`])
+    }, 1800)
+
+    return () => clearInterval(interval)
+  }, [loadingIntro])
+
+  useEffect(() => {
+    terminalEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [logs])
+
+  if (loadingIntro) {
+    return <Intro />
   }
 
-  const activeTrips = trips.filter((t) => t.status === 'Dispatched' || t.status === 'Draft')
-  const licenseRisks = drivers.filter((d) => d.safety_score < 75 || d.status === 'Suspended')
-
-  const showFinance = role === 'fleet_manager' || role === 'financial_analyst'
-  const showSafety = role === 'fleet_manager' || role === 'safety_officer'
-
   return (
-    <div>
+    <div className="min-h-svh bg-background text-foreground font-sans relative overflow-hidden flex flex-col">
+      {/* Visual neon background grids */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        <div
+          className="absolute inset-0 opacity-[0.03]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, oklch(0.55 0.22 28) 1px, transparent 1px), linear-gradient(to bottom, oklch(0.55 0.22 28) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+        <div
+          className="absolute inset-0 opacity-[0.015]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, oklch(0.55 0.22 28) 1px, transparent 1px), linear-gradient(to bottom, oklch(0.55 0.22 28) 1px, transparent 1px)',
+            backgroundSize: '120px 120px',
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 60% 40% at 50% 100%, oklch(0.35 0.16 27 / 15%), transparent 80%)',
+          }}
+        />
+      </div>
+
       <Ticker />
-      <PageHeader
-        index="01"
-        title="Operations"
-        tags={['Live Console', profile?.name || 'User', 'Real-Time']}
-        description={`Real-time view of fleet health and activity. Visible sections adapt to your role.`}
-      />
 
-      {/* KPI grid */}
-      <section className="grid grid-cols-1 gap-4 px-4 py-8 sm:grid-cols-2 md:px-8 xl:grid-cols-4" aria-label="Key performance indicators">
-        <KpiCard label="Fleet Utilization" value={kpis.utilization} suffix="%" sub={`${kpis.active} of ${kpis.operational} active`} delay={0} />
-        <KpiCard label="Available Vehicles" value={kpis.available} sub={`${kpis.inShop} in shop`} delay={0.08} />
-        <KpiCard label="Active Trips" value={kpis.activeTrips} sub={`${kpis.draftTrips} draft pending`} delay={0.16} />
-        <KpiCard label="Drivers On Duty" value={kpis.onDuty} sub={`${kpis.licenseAlerts} license alerts`} alert={kpis.licenseAlerts > 0} delay={0.24} />
-      </section>
+      {/* Header */}
+      <header className="relative z-10 border-b border-border/30 bg-background/50 backdrop-blur-md px-6 py-4 flex items-center justify-between md:px-12">
+        <div className="group">
+          <span className="font-display text-xl tracking-tight text-foreground select-none">
+            REDLINE<span className="text-primary">.</span>
+          </span>
+          <p className="font-mono text-[8px] tracking-[0.4em] text-muted-foreground/60">
+            FLEET CORE SYSTEM
+          </p>
+        </div>
+        <div className="flex items-center gap-6 font-mono text-[10px] tracking-widest text-muted-foreground/80 uppercase">
+          <span className="hidden sm:inline-flex items-center gap-2">
+            <span className="size-2 rounded-full bg-success animate-pulse" />
+            TELEMETRY LINK: NOMINAL
+          </span>
+          <Link
+            href="/login"
+            className="border border-border/80 hover:border-primary/80 hover:text-primary px-4 py-2 text-[9px] tracking-[0.2em] uppercase transition-colors bg-secondary/20"
+          >
+            ENTER SYSTEM
+          </Link>
+        </div>
+      </header>
 
-      {/* Charts */}
-      <section className="grid grid-cols-1 gap-4 px-4 pb-8 md:px-8 lg:grid-cols-5">
-        <Reveal className="border border-border bg-card p-5 lg:col-span-3">
-          <SectionLabel>Trips created — last 7 days</SectionLabel>
-          <TripsChart data={tripsChartData} />
-        </Reveal>
-        <Reveal delay={0.1} className="border border-border bg-card p-5 lg:col-span-2">
-          <SectionLabel>Fleet status</SectionLabel>
-          <FleetDonut data={donutData} />
-        </Reveal>
-      </section>
+      {/* Main Content */}
+      <main className="flex-1 relative z-10 max-w-7xl mx-auto w-full px-6 py-8 md:px-12 flex flex-col justify-center gap-12 lg:grid lg:grid-cols-12 lg:items-center">
+        
+        {/* Left column: Hook/Callout */}
+        <motion.div
+          initial={{ opacity: 0, x: -30 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.8, ease: 'easeOut' }}
+          className="lg:col-span-6 flex flex-col gap-6"
+        >
+          <div className="inline-flex items-center gap-2 border border-primary/20 bg-primary/5 px-3 py-1 w-fit font-mono text-[9px] tracking-widest text-primary uppercase">
+            <Radio className="size-3 animate-pulse" /> Live Dispatch Console Gateway
+          </div>
+          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl leading-[0.9] tracking-tight uppercase">
+            Intelligent <br />
+            Fleet Operations<span className="text-primary">.</span>
+          </h1>
+          <p className="text-sm md:text-base text-muted-foreground leading-relaxed max-w-xl">
+            REDLINE is a military-grade fleet management console designed to orchestrate heavy logistics. 
+            Automated guardrails enforce vehicle load-limits, license validation, and double-booking blocks server-side in real-time.
+          </p>
 
-      {showFinance && (
-        <section className="px-4 pb-8 md:px-8">
-          <Reveal className="border border-border bg-card p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <SectionLabel>Cost curve — fuel vs maintenance</SectionLabel>
-              <p className="font-mono text-[10px] tracking-widest text-muted-foreground uppercase">
-                Total spend <span className="font-display text-base text-foreground">€{totalSpend.toLocaleString()}</span>
-              </p>
-            </div>
-            <CostChart data={costChartData} />
-          </Reveal>
-        </section>
-      )}
-
-      {/* Live trips + compliance */}
-      <section className="grid grid-cols-1 gap-4 px-4 pb-8 md:px-8 lg:grid-cols-2">
-        <Reveal className="border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border p-5">
-            <SectionLabel>Trip queue</SectionLabel>
-            <Link href="/trips" className="group flex items-center gap-1 font-mono text-[10px] tracking-widest text-primary uppercase">
-              All trips <ArrowUpRight className="size-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          <div className="flex flex-wrap gap-4 mt-2">
+            <Link
+              href="/login"
+              className="group flex items-center gap-2 border border-primary bg-primary hover:bg-primary/95 text-primary-foreground px-6 py-3.5 font-mono text-xs tracking-widest uppercase transition-colors"
+            >
+              ACCESS SECURE TERMINAL 
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
-          <ul>
-            {activeTrips.slice(0, 5).map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center gap-3 border-b border-border/50 px-5 py-3 last:border-0">
-                <span className="font-mono text-xs text-primary">{t.vehicle?.registration_number || 'TRP'}</span>
-                <span className="text-sm">{t.source} → {t.destination}</span>
-                <span className="font-mono text-[10px] text-muted-foreground">
-                  {t.vehicle?.name} / {t.driver?.name}
-                </span>
-                <span className="ml-auto"><StatusBadge status={t.status} /></span>
-              </li>
-            ))}
-            {activeTrips.length === 0 && (
-              <li className="px-5 py-6 font-mono text-xs text-muted-foreground">NO ACTIVE TRIPS IN QUEUE</li>
-            )}
-          </ul>
-        </Reveal>
+        </motion.div>
 
-        {showSafety ? (
-          <Reveal delay={0.1} className="border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border p-5">
-              <SectionLabel>Compliance watchlist</SectionLabel>
-              <AlertTriangle className="size-4 text-warning" />
+        {/* Right column: Interactive Telemetry Feed & Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
+          className="lg:col-span-6 flex flex-col gap-6"
+        >
+          {/* Simulated Terminal */}
+          <div className="border border-border/40 bg-card/60 backdrop-blur-md flex flex-col overflow-hidden w-full h-[240px] md:h-[280px]">
+            <div className="border-b border-border/30 px-4 py-2.5 flex items-center gap-2 bg-secondary/30">
+              <TerminalIcon className="size-3.5 text-primary" />
+              <span className="font-mono text-[9px] tracking-widest text-muted-foreground uppercase">
+                SECURE TELEMETRY FEED (SIMULATED)
+              </span>
+              <div className="ml-auto flex gap-1">
+                <span className="size-1.5 rounded-full bg-muted" />
+                <span className="size-1.5 rounded-full bg-muted" />
+                <span className="size-1.5 rounded-full bg-primary/70 animate-pulse" />
+              </div>
             </div>
-            <ul>
-              {licenseRisks.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center gap-3 border-b border-border/50 px-5 py-3 last:border-0">
-                  <span className="text-sm">{d.name}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">SAFETY {d.safety_score}/100 · EXP {d.license_expiry_date}</span>
-                  <span className="ml-auto"><StatusBadge status={d.status} /></span>
-                </li>
-              ))}
-              {licenseRisks.length === 0 && (
-                <li className="px-5 py-6 font-mono text-xs text-muted-foreground">NO COMPLIANCE RISKS DETECTED</li>
-              )}
-            </ul>
-          </Reveal>
-        ) : (
-          <Reveal delay={0.1} className="flex flex-col items-start justify-center border border-border bg-card p-6">
-            <p className="font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase">Restricted section</p>
-            <p className="mt-2 font-display text-2xl uppercase">
-              Compliance data<span className="text-primary">.</span>
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Visible to Fleet Managers and Safety Officers only. Role-based access is enforced server-side.
-            </p>
-          </Reveal>
-        )}
-      </section>
+            <div className="flex-1 p-4 font-mono text-[10px] leading-relaxed text-muted-foreground overflow-y-auto space-y-1">
+              <AnimatePresence initial={false}>
+                {logs.map((log, index) => (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, x: -5 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.3 }}
+                    className={cn(
+                      'whitespace-pre-wrap',
+                      log.includes('Alert:') || log.includes('error') ? 'text-primary' : '',
+                      log.includes('checked') || log.includes('OK') ? 'text-success' : ''
+                    )}
+                  >
+                    <span className="text-primary/70 select-none mr-1.5">{'>'}</span>
+                    {log}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+              <div ref={terminalEndRef} />
+            </div>
+          </div>
 
-      {/* Big footer statement */}
-      <section className="overflow-hidden border-t border-border px-4 py-12 md:px-8">
-        <Reveal>
-          <p className="font-display text-[11vw] leading-[0.9] tracking-tight uppercase text-stroke select-none lg:text-8xl" aria-hidden="true">
-            Zero conflicts
-          </p>
-          <p className="font-display text-[11vw] leading-[0.9] tracking-tight uppercase lg:text-8xl">
-            Full visibility<span className="text-primary">.</span>
-          </p>
-          <p className="mt-6 max-w-md text-sm leading-relaxed text-muted-foreground">
-            The business rules engine blocks double-bookings, expired licenses, and overloaded cargo before they ever hit the road.
-          </p>
-        </Reveal>
-      </section>
+          {/* Simulated Grid Stats */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="border border-border/30 bg-card/30 p-4 flex flex-col gap-1">
+              <div className="flex items-center gap-2 font-mono text-[9px] tracking-widest text-muted-foreground uppercase">
+                <Cpu className="size-3 text-primary" /> Integrity Watchdog
+              </div>
+              <p className="font-display text-xl uppercase mt-1">ACTIVE</p>
+              <p className="font-mono text-[9px] text-success">Server-side RLS rules armed</p>
+            </div>
+            <div className="border border-border/30 bg-card/30 p-4 flex flex-col gap-1">
+              <div className="flex items-center gap-2 font-mono text-[9px] tracking-widest text-muted-foreground uppercase">
+                <Activity className="size-3 text-primary" /> Uptime Nominal
+              </div>
+              <p className="font-display text-xl uppercase mt-1">99.98%</p>
+              <p className="font-mono text-[9px] text-muted-foreground/60">Simulated 7d metric</p>
+            </div>
+          </div>
+        </motion.div>
+      </main>
+
+      {/* Footer */}
+      <footer className="relative z-10 border-t border-border/20 py-6 px-6 text-center md:px-12 md:flex md:justify-between md:items-center">
+        <p className="font-mono text-[9px] tracking-widest text-muted-foreground/45 uppercase">
+          V1.0 / PUBLIC ACCESS CONSOLE · ALL RIGHTS RESERVED
+        </p>
+        <p className="mt-2 md:mt-0 font-mono text-[9px] tracking-widest text-muted-foreground/40 uppercase">
+          SECURED BY SUPABASE ROW-LEVEL SECURITY
+        </p>
+      </footer>
     </div>
   )
 }

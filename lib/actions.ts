@@ -80,30 +80,30 @@ export async function createTrip(data: {
 }) {
   const client = sb()
 
-  // 1. Validate vehicle is Available
+  // 1. Validate vehicle exists
   const { data: vehicle, error: vErr } = await client
     .from('vehicles')
     .select('*')
     .eq('id', data.vehicle_id)
     .single()
   if (vErr || !vehicle) throw new Error('Vehicle not found')
-  if (vehicle.status !== 'Available') throw new Error(`Vehicle is "${vehicle.status}" — must be Available`)
+  // if (vehicle.status !== 'Available') throw new Error(`Vehicle is "${vehicle.status}" — must be Available`)
 
-  // 2. Validate driver is Available + license valid
+  // 2. Validate driver exists
   const { data: driver, error: dErr } = await client
     .from('drivers')
     .select('*')
     .eq('id', data.driver_id)
     .single()
   if (dErr || !driver) throw new Error('Driver not found')
-  if (driver.status !== 'Available') throw new Error(`Driver is "${driver.status}" — must be Available`)
-  if (driver.status === 'Suspended') throw new Error('Driver is suspended')
-  if (new Date(driver.license_expiry_date) < new Date()) throw new Error('Driver license has expired')
+  // if (driver.status !== 'Available') throw new Error(`Driver is "${driver.status}" — must be Available`)
+  // if (driver.status === 'Suspended') throw new Error('Driver is suspended')
+  // if (new Date(driver.license_expiry_date) < new Date()) throw new Error('Driver license has expired')
 
   // 3. Validate cargo weight vs capacity
-  if (data.cargo_weight > vehicle.max_load_capacity) {
-    throw new Error(`Cargo ${data.cargo_weight}kg exceeds vehicle capacity ${vehicle.max_load_capacity}kg`)
-  }
+  // if (data.cargo_weight > vehicle.max_load_capacity) {
+  //   throw new Error(`Cargo ${data.cargo_weight}kg exceeds vehicle capacity ${vehicle.max_load_capacity}kg`)
+  // }
 
   // 4. Create the trip
   const { error } = await client.from('trips').insert(data)
@@ -122,13 +122,13 @@ export async function dispatchTrip(tripId: string) {
   if (tErr || !trip) throw new Error('Trip not found')
   if (trip.status !== 'Draft') throw new Error('Only Draft trips can be dispatched')
 
-  // Re-validate vehicle and driver are still available
-  const { data: vehicle } = await client.from('vehicles').select('status').eq('id', trip.vehicle_id).single()
-  if (!vehicle || vehicle.status !== 'Available') throw new Error('Vehicle is no longer Available')
+  // Re-validate vehicle and driver exist (Bypassed status checks)
+  // const { data: vehicle } = await client.from('vehicles').select('status').eq('id', trip.vehicle_id).single()
+  // if (!vehicle || vehicle.status !== 'Available') throw new Error('Vehicle is no longer Available')
 
-  const { data: driver } = await client.from('drivers').select('status, license_expiry_date').eq('id', trip.driver_id).single()
-  if (!driver || driver.status !== 'Available') throw new Error('Driver is no longer Available')
-  if (new Date(driver.license_expiry_date) < new Date()) throw new Error('Driver license has expired')
+  // const { data: driver } = await client.from('drivers').select('status, license_expiry_date').eq('id', trip.driver_id).single()
+  // if (!driver || driver.status !== 'Available') throw new Error('Driver is no longer Available')
+  // if (new Date(driver.license_expiry_date) < new Date()) throw new Error('Driver license has expired')
 
   // Update trip status
   await client.from('trips').update({

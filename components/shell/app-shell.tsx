@@ -17,12 +17,11 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/lib/supabase/auth-context'
-import { Intro } from './intro'
 import type { RoleType } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const NAV = [
-  { num: '01', label: 'Dashboard', href: '/', icon: LayoutGrid, roles: ['fleet_manager', 'driver', 'safety_officer', 'financial_analyst'] as RoleType[] },
+  { num: '01', label: 'Dashboard', href: '/console', icon: LayoutGrid, roles: ['fleet_manager', 'driver', 'safety_officer', 'financial_analyst'] as RoleType[] },
   { num: '02', label: 'Vehicles', href: '/vehicles', icon: Truck, roles: ['fleet_manager', 'driver', 'safety_officer'] as RoleType[] },
   { num: '03', label: 'Drivers', href: '/drivers', icon: Users, roles: ['fleet_manager', 'safety_officer'] as RoleType[] },
   { num: '04', label: 'Trips', href: '/trips', icon: Route, roles: ['fleet_manager', 'driver', 'safety_officer'] as RoleType[] },
@@ -159,7 +158,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <Intro />
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex min-h-svh flex-col lg:pl-60">
         <Topbar onMenu={() => setMenuOpen(true)} />

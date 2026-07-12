@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { createClient } from '@/lib/supabase/client'
 import { ALL_ROLES, ROLE_LABELS, type RoleType } from '@/lib/types'
+import { User, Mail, Key } from 'lucide-react'
 
 export default function LoginPage() {
   const [isSignUp, setIsSignUp] = useState(false)
@@ -58,7 +59,7 @@ export default function LoginPage() {
 
         if (authError) throw authError
 
-        router.push('/')
+        router.push('/console')
         router.refresh()
       }
     } catch (err: any) {
@@ -90,8 +91,8 @@ export default function LoginPage() {
           <h1 className="font-display text-4xl tracking-tight">
             REDLINE<span className="text-primary">.</span>
           </h1>
-          <p className="mt-2 font-mono text-[10px] tracking-[0.4em] text-muted-foreground">
-            FLEET OPERATIONS CONSOLE
+          <p className="mt-2 font-mono text-[10px] tracking-[0.4em] text-muted-foreground uppercase">
+            {isSignUp ? 'OPERATOR REGISTRATION' : 'OPERATOR AUTHENTICATION'}
           </p>
         </div>
 
@@ -99,7 +100,7 @@ export default function LoginPage() {
         <div className="border border-border bg-card p-6">
           <div className="mb-6">
             <p className="font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase">
-              <span className="text-primary">{'>'}</span> {isSignUp ? 'CREATE ACCOUNT' : 'AUTHENTICATE'}
+              <span className="text-primary">{'>'}</span> {isSignUp ? 'INITIALIZE OPERATOR NODE' : 'SECURE CONSOLE ACCESS'}
             </p>
           </div>
 
@@ -112,15 +113,20 @@ export default function LoginPage() {
                 >
                   Full Name
                 </label>
-                <input
-                  id="name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  className="w-full border border-input bg-secondary px-3 py-2.5 font-mono text-sm tracking-wider text-foreground placeholder:text-muted-foreground/40 focus:outline-2 focus:outline-ring"
-                  placeholder="Enter your name"
-                />
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground/50">
+                    <User className="size-4" />
+                  </span>
+                  <input
+                    id="name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    className="w-full border border-input bg-secondary pl-10 pr-3 py-2.5 font-mono text-sm tracking-wider text-foreground placeholder:text-muted-foreground/30 focus:outline-2 focus:outline-ring"
+                    placeholder="John Doe"
+                  />
+                </div>
               </div>
             )}
 
@@ -129,36 +135,22 @@ export default function LoginPage() {
                 htmlFor="email"
                 className="mb-1.5 block font-mono text-[9px] tracking-[0.3em] text-muted-foreground uppercase"
               >
-                Email
+                Email Address
               </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full border border-input bg-secondary px-3 py-2.5 font-mono text-sm tracking-wider text-foreground placeholder:text-muted-foreground/40 focus:outline-2 focus:outline-ring"
-                placeholder="you@example.com"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-1.5 block font-mono text-[9px] tracking-[0.3em] text-muted-foreground uppercase"
-              >
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                className="w-full border border-input bg-secondary px-3 py-2.5 font-mono text-sm tracking-wider text-foreground placeholder:text-muted-foreground/40 focus:outline-2 focus:outline-ring"
-                placeholder="Min 6 characters"
-              />
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground/50">
+                  <Mail className="size-4" />
+                </span>
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="w-full border border-input bg-secondary pl-10 pr-3 py-2.5 font-mono text-sm tracking-wider text-foreground placeholder:text-muted-foreground/30 focus:outline-2 focus:outline-ring"
+                  placeholder="name@company.com"
+                />
+              </div>
             </div>
 
             {isSignUp && (
@@ -167,31 +159,55 @@ export default function LoginPage() {
                   htmlFor="role"
                   className="mb-1.5 block font-mono text-[9px] tracking-[0.3em] text-muted-foreground uppercase"
                 >
-                  Role
+                  Assigned Console Role
                 </label>
                 <select
                   id="role"
                   value={role}
                   onChange={(e) => setRole(e.target.value as RoleType)}
-                  className="w-full border border-input bg-secondary px-3 py-2.5 font-mono text-sm tracking-wider text-foreground uppercase focus:outline-2 focus:outline-ring"
+                  className="w-full border border-input bg-secondary px-3 py-2.5 font-mono text-sm tracking-wider text-foreground uppercase focus:outline-2 focus:outline-ring cursor-pointer"
                 >
                   {ALL_ROLES.map((r) => (
                     <option key={r} value={r}>
-                      {ROLE_LABELS[r]}
+                      {ROLE_LABELS[r].toUpperCase()}
                     </option>
                   ))}
                 </select>
               </div>
             )}
 
-             {success && (
-              <div className="border border-success/40 bg-success/10 px-3 py-2 font-mono text-xs text-success text-center">
+            <div>
+              <label
+                htmlFor="password"
+                className="mb-1.5 block font-mono text-[9px] tracking-[0.3em] text-muted-foreground uppercase"
+              >
+                Console Passphrase
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground/50">
+                  <Key className="size-4" />
+                </span>
+                <input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  className="w-full border border-input bg-secondary pl-10 pr-3 py-2.5 font-mono text-sm tracking-wider text-foreground placeholder:text-muted-foreground/30 focus:outline-2 focus:outline-ring"
+                  placeholder="•••••••• (Min 8 chars)"
+                />
+              </div>
+            </div>
+
+            {success && (
+              <div className="border border-success/40 bg-success/10 px-3 py-2 font-mono text-xs text-success text-center uppercase">
                 {success}
               </div>
             )}
 
             {error && (
-              <div className="border border-primary/40 bg-primary/10 px-3 py-2 font-mono text-xs text-primary">
+              <div className="border border-primary/40 bg-primary/10 px-3 py-2 font-mono text-xs text-primary uppercase">
                 {error}
               </div>
             )}
@@ -199,9 +215,9 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 w-full border border-primary bg-primary px-4 py-3 font-mono text-xs tracking-widest text-primary-foreground uppercase transition-colors hover:bg-primary/90 disabled:opacity-50"
+              className="mt-2 w-full border border-primary bg-background/50 px-4 py-3 font-mono text-xs tracking-widest text-primary uppercase transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
             >
-              {loading ? 'PROCESSING...' : isSignUp ? 'CREATE ACCOUNT' : 'SIGN IN'}
+              {loading ? 'PROCESSING...' : isSignUp ? 'INITIALIZE ACCOUNT' : 'SIGN IN'}
             </button>
           </form>
 
@@ -212,9 +228,13 @@ export default function LoginPage() {
                 setError('')
                 setSuccess('')
               }}
-              className="font-mono text-[10px] tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground"
+              className="font-mono text-[10px] tracking-[0.25em] text-muted-foreground transition-colors hover:text-foreground uppercase"
             >
-              {isSignUp ? 'ALREADY HAVE AN ACCOUNT? SIGN IN' : "DON'T HAVE AN ACCOUNT? SIGN UP"}
+              {isSignUp ? (
+                <>ALREADY REGISTERED? <span className="text-primary hover:underline">LOGIN HERE</span></>
+              ) : (
+                <>NEW OPERATOR? <span className="text-primary hover:underline">REGISTER HERE</span></>
+              )}
             </button>
           </div>
         </div>
