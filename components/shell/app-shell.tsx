@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   LogOut,
+  ChevronDown,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/lib/supabase/auth-context'
@@ -28,6 +29,13 @@ const NAV = [
   { num: '05', label: 'Maintenance', href: '/maintenance', icon: Wrench, roles: ['fleet_manager'] as RoleType[] },
   { num: '06', label: 'Expenses', href: '/expenses', icon: Receipt, roles: ['fleet_manager', 'financial_analyst'] as RoleType[] },
   { num: '07', label: 'Reports', href: '/reports', icon: BarChart3, roles: ['fleet_manager', 'financial_analyst'] as RoleType[] },
+]
+
+const ALL_ROLES: { key: RoleType; label: string }[] = [
+  { key: 'fleet_manager', label: 'Fleet Manager' },
+  { key: 'driver', label: 'Driver' },
+  { key: 'safety_officer', label: 'Safety Officer' },
+  { key: 'financial_analyst', label: 'Financial Analyst' },
 ]
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -50,7 +58,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         )}
       >
         <div className="flex items-center justify-between border-b border-sidebar-border px-5 py-5">
-          <Link href="/" className="group">
+          <Link href="/console" className="group">
             <span className="font-display text-xl tracking-tight text-sidebar-foreground">
               REDLINE<span className="text-primary">.</span>
             </span>
@@ -65,7 +73,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
 
         <nav className="flex-1 overflow-y-auto py-4" aria-label="Main navigation">
           {NAV.map((item) => {
-            const active = pathname === item.href
+            const active = pathname === item.href || (item.href === '/console' && pathname === '/')
             const allowed = item.roles.includes(role)
             return (
               <Link
@@ -77,7 +85,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
                 className={cn(
                   'group relative flex items-center gap-3 px-5 py-3 font-mono text-xs tracking-widest uppercase transition-colors',
                   active
-                    ? 'text-sidebar-foreground'
+                    ? 'text-sidebar-foreground font-semibold'
                     : allowed
                       ? 'text-muted-foreground hover:text-sidebar-foreground'
                       : 'pointer-events-none text-muted-foreground/30',
@@ -117,43 +125,62 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 function Topbar({ onMenu }: { onMenu: () => void }) {
-  const { profile, roleLabel, signOut } = useAuth()
+  const { profile, role, setRole, roleLabel, signOut } = useAuth()
+
   return (
     <header className="sticky top-0 z-30 flex items-center gap-4 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md md:px-8">
       <button onClick={onMenu} className="text-muted-foreground lg:hidden" aria-label="Open menu">
         <Menu className="size-5" />
       </button>
-      <p className="font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase sm:block">
-        Signed in as <span className="text-foreground">{profile?.name || 'User'}</span> ({roleLabel})
-      </p>
-      
-      <button
-        onClick={signOut}
-        className="ml-auto flex items-center gap-2 border border-border/60 hover:border-primary/80 hover:text-primary px-3 py-1.5 font-mono text-[9px] tracking-widest text-muted-foreground uppercase transition-colors"
-      >
-        <LogOut className="size-3" /> Sign Out
-      </button>
+
+      {/* Role Switcher */}
+      <div className="flex items-center gap-2 font-mono text-[10px] tracking-widest text-muted-foreground uppercase">
+        <span className="hidden sm:inline">Role:</span>
+        <select
+          value={role}
+          onChange={(e) => setRole(e.target.value as RoleType)}
+          className="border border-border/80 bg-secondary/40 px-2.5 py-1 text-[10px] font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary rounded-none cursor-pointer"
+        >
+          {ALL_ROLES.map((r) => (
+            <option key={r.key} value={r.key} className="bg-background text-foreground">
+              {r.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="ml-auto flex items-center gap-3">
+        <p className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase hidden md:block">
+          {profile ? profile.name : 'Operator Console'}
+        </p>
+
+        {profile ? (
+          <button
+            onClick={signOut}
+            className="flex items-center gap-1.5 border border-border/60 hover:border-primary/80 hover:text-primary px-3 py-1 font-mono text-[9px] tracking-widest text-muted-foreground uppercase transition-colors"
+          >
+            <LogOut className="size-3" /> Sign Out
+          </button>
+        ) : (
+          <Link
+            href="/login"
+            className="flex items-center gap-1.5 border border-primary/60 bg-primary/10 hover:bg-primary/20 px-3 py-1 font-mono text-[9px] tracking-widest text-primary uppercase transition-colors"
+          >
+            Sign In
+          </Link>
+        )}
+      </div>
     </header>
   )
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const { loading, profile } = useAuth()
+  const pathname = usePathname()
 
-  if (loading) {
-    return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center bg-background text-foreground font-mono text-xs tracking-widest">
-        <span className="animate-pulse-dot inline-block h-3 w-2 bg-primary mb-2" />
-        LOADING CONSOLE...
-      </div>
-    )
-  }
-
-  // If no profile and not loading, the middleware will redirect to /login.
-  // In case of any hydration gap:
-  if (!profile) {
-    return <main className="flex-1">{children}</main>
+  // Full-screen standalone layout for landing intro and auth pages
+  if (pathname === '/' || pathname === '/login' || pathname === '/register') {
+    return <main className="min-h-screen bg-background">{children}</main>
   }
 
   return (

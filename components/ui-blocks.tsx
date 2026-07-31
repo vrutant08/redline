@@ -174,9 +174,9 @@ export function StatusBadge({ status }: { status: string }) {
 
 /* ---------- Section label ---------- */
 
-export function SectionLabel({ children }: { children: React.ReactNode }) {
+export function SectionLabel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className="mb-4 flex items-center gap-3 font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase">
+    <p className={`mb-4 flex items-center gap-3 font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase ${className}`}>
       <span className="h-px w-6 bg-primary" />
       {children}
     </p>

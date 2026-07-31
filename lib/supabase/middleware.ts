@@ -25,32 +25,8 @@ export async function updateSession(request: NextRequest) {
     },
   )
 
-  // Refresh the session — IMPORTANT: don't remove this
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  // If user is not signed in and trying to access a protected route, redirect to /login
-  const isLoginPage = request.nextUrl.pathname === '/login'
-  const isLandingPage = request.nextUrl.pathname === '/'
-  const isPublicPage = isLoginPage || isLandingPage
-
-  console.log(`[Middleware] Path: ${request.nextUrl.pathname} | User logged in: ${!!user} | isPublicPage: ${isPublicPage}`)
-
-  if (!user && !isPublicPage) {
-    console.log(`[Middleware] Redirecting unauthenticated user from ${request.nextUrl.pathname} to /login`)
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    return NextResponse.redirect(url)
-  }
-
-  // If user IS signed in and on a public page, redirect to the private console
-  if (user && isPublicPage) {
-    console.log(`[Middleware] Redirecting authenticated user from ${request.nextUrl.pathname} to /console`)
-    const url = request.nextUrl.clone()
-    url.pathname = '/console'
-    return NextResponse.redirect(url)
-  }
+  // Refresh auth token session
+  await supabase.auth.getUser()
 
   return supabaseResponse
 }

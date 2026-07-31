@@ -135,8 +135,8 @@ export const expenses: Expense[] = [
 
 // ---- Derived helpers ----
 
-export const getVehicle = (id: string) => vehicles.find((v) => v.id === id)
-export const getDriver = (id: string) => drivers.find((d) => d.id === id)
+export const getVehicle = (id: string, list: any[] = vehicles) => list.find((v) => v.id === id)
+export const getDriver = (id: string, list: any[] = drivers) => list.find((d) => d.id === id)
 
 export function fleetKpis() {
   const active = vehicles.filter((v) => v.status === 'On Trip').length
