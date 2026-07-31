@@ -1,7 +1,6 @@
 <div align="center">
 
-  <!-- Header Banner -->
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,50:1e1b4b,100:0f172a&height=220&section=header&text=REDLINE&fontSize=64&fontColor=ef4444&animation=fadeIn&fontAlignY=35&desc=Fleet%20Operations%20%26%20Telemetry%20Console&descFontSize=20&descAlignY=62&descColor=cbd5e1" width="100%" alt="REDLINE Banner" />
+ <img width="1188" height="410" alt="image" src="https://github.com/user-attachments/assets/3e25f629-be89-4ad5-b4e1-de393ab3047d" />
 
   <!-- Animated Typing SVG -->
   <a href="https://github.com/vrutant08/redline">
